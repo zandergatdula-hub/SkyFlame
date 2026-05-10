@@ -5,17 +5,28 @@ pygame.mixer.init()
 
 screen = pygame.display.set_mode((700, 700))
 pygame.display.set_caption("Flappy Bird")
-font = pygame.font.SysFont("Arial", 20)
+font = pygame.font.SysFont("Arial", 50)
 clock = pygame.time.Clock()
 
 # STATE SYSTEM
 MENU = "menu"
 GAME = "game"
 INSTRUCTIONS = "instructions"
+GAME_OVER = "game_over"
 
 state = MENU
 
+score = 0
+high_score = 0
+passed_pipes = []
+
 charizard_gravity = 0
+background_x = 0
+
+pipes = []
+pipe_speed = 4
+pipe_gap = 240
+pipe_width = 80
 
 button_start = pygame.Rect(100, 570, 130, 50)
 button_start_color = (225, 225, 225)
@@ -53,8 +64,38 @@ main_background_surface = pygame.transform.scale(main_background_surface, (700, 
 
 charizard_surface = pygame.image.load("images/Charizard.png").convert_alpha()
 charizard_surface = pygame.transform.scale(charizard_surface, (90, 70))
-charizard_rect = charizard_surface.get_rect(center = (300, 400))
+charizard_rect = charizard_surface.get_rect(center = (350, 400))
 
+pipe_surface = pygame.image.load("Images/Pipes.png").convert_alpha()
+pipe_surface = pygame.transform.scale(pipe_surface, (80, 300))
+pipe_surface_flip = pygame.transform.flip(pipe_surface, False, True)
+
+for i in range(3):
+
+    pipe_y = random.randint(150, 400)
+
+    top_pipe = pygame.Rect(
+        700 + (i * 300),
+        0,
+        pipe_width,
+        pipe_y
+    )
+
+    bottom_pipe = pygame.Rect(
+        700 + (i * 300),
+        pipe_y + pipe_gap,
+        pipe_width,
+        700 - (pipe_y + pipe_gap)
+    )
+
+    pipes.append((top_pipe, bottom_pipe))
+
+try:
+    with open("highscore.txt", "r") as file:
+        high_score = int(file.read())
+
+except:
+    high_score = 0
 
 running = True
 while running:
@@ -97,27 +138,93 @@ while running:
             if event.key == pygame.K_SPACE:
                 charizard_gravity =  -8
 
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_r and state == GAME_OVER:
+                state = GAME
+
+                charizard_rect.center = (350, 400)
+                charizard_gravity = 0
+
+                pipes.clear()
+
+                score = 0
+                passed_pipes.clear()
+
+                for i in range(3):
+                    pipe_y = random.randint(150, 400)
+
+                    top_pipe = pygame.Rect(
+                        700 + (i * 300),
+                        0,
+                        pipe_width,
+                        pipe_y
+                    )
+
+                    bottom_pipe = pygame.Rect(
+                        700 + (i * 300),
+                        pipe_y + pipe_gap,
+                        pipe_width,
+                        700 - (pipe_y + pipe_gap)
+                    )
+
+                    pipes.append((top_pipe, bottom_pipe))
+
     if state == GAME:
         charizard_gravity += 0.5
         charizard_rect.y += charizard_gravity
 
-        if charizard_gravity > 2:
-            charizard_gravity = 1
+        if charizard_gravity > 10:
+            charizard_gravity = 10
 
         if charizard_rect.bottom > 700:
-            charizard_rect.bottom = 700
+            state = GAME_OVER
 
         if charizard_rect.top < 0:
-            charizard_rect.top = 0
+            state = GAME_OVER
 
+        background_x -= 2
+        if background_x <= -700:
+            background_x = 0
 
+        for top_pipe, bottom_pipe in pipes:
 
+            top_pipe.x -= pipe_speed
+            bottom_pipe.x -= pipe_speed
 
+            top_pipe.y = 0
 
+            if top_pipe.right < 0:
 
+                if top_pipe in passed_pipes:
+                    passed_pipes.remove(top_pipe)
+
+                new_y = random.randint(150, 450)
+
+                top_pipe.x += 900
+                top_pipe.height = new_y
+
+                bottom_pipe.x += 900
+                bottom_pipe.y = new_y + pipe_gap
+                bottom_pipe.height = 700 - bottom_pipe.y
+
+        for top_pipe, bottom_pipe in pipes:
+            if charizard_rect.colliderect(top_pipe) or charizard_rect.colliderect(bottom_pipe):
+                state = GAME_OVER
+
+        for top_pipe, bottom_pipe in pipes:
+            if top_pipe.right < charizard_rect.left and top_pipe not in passed_pipes:
+                score += 1
+                passed_pipes.append(top_pipe)
+
+    if state == GAME_OVER:
+        if score > high_score:
+            high_score = score
+            with open("highscore.txt", "w") as f:
+                f.write(str(high_score))
 
     screen.fill((255, 255, 255))
-    screen.blit(main_background_surface, (0, 0))
+    screen.blit(main_background_surface, (background_x, 0))
+    screen.blit(main_background_surface, (background_x + 700, 0))
 
     if state == MENU:
         screen.blit(text_title_render, (100, 100))
@@ -130,6 +237,27 @@ while running:
     if state == GAME:
         screen.blit(charizard_surface, charizard_rect)
 
+        for top_pipe, bottom_pipe in pipes:
+            top_pipe_image = pygame.transform.scale(
+                pipe_surface_flip,
+                (pipe_width, top_pipe.height)
+            )
+
+            bottom_pipe_image = pygame.transform.scale(
+                pipe_surface,
+                (pipe_width, bottom_pipe.height)
+            )
+
+            screen.blit(top_pipe_image, top_pipe)
+            screen.blit(bottom_pipe_image, bottom_pipe)
+
+
+        score_render = font.render(f"Score: {score}", True, (0, 0, 0))
+        high_score_render = font.render(f"Highest Score: {high_score}", True, (0, 0, 0))
+
+        screen.blit(high_score_render, (350, 10))
+        screen.blit(score_render, (10, 10))
+
     if state == INSTRUCTIONS:
         screen.blit(text_title_instruction_render, (200, 200))
         screen.blit(text_instructions1_render, (100, 300))
@@ -137,6 +265,18 @@ while running:
         pygame.draw.rect(screen, button_back_color, button_back)
         screen.blit(text_back_render, (490, 580))
 
+    if state == GAME_OVER:
+        game_over_font = pygame.font.Font('Fonts/Debrosee_font.ttf', 80)
+        game_over_render = game_over_font.render("GAME OVER", True, (0, 0, 0))
+
+        high_score_render = font.render(f"Highest Score: {high_score}", True, (0, 0, 0))
+
+        restart_font = pygame.font.Font('Fonts/Debrosee_font.ttf', 40)
+        restart_render = restart_font.render("Press R to Restart", True, (0, 0, 0))
+
+        screen.blit(game_over_render, (170, 250))
+        screen.blit(high_score_render, (170, 380))
+        screen.blit(restart_render, (170, 480))
 
 
     pygame.display.update()
