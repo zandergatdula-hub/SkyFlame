@@ -4,15 +4,16 @@ pygame.init()
 pygame.mixer.init()
 
 screen = pygame.display.set_mode((700, 700))
-pygame.display.set_caption("Flappy Bird")
+pygame.display.set_caption("SKY FLAME")
 font = pygame.font.SysFont("Arial", 50)
 clock = pygame.time.Clock()
 
-# STATE SYSTEM
+# GAME STATE SYSTEM
 MENU = "menu"
 GAME = "game"
 INSTRUCTIONS = "instructions"
 GAME_OVER = "game_over"
+PAUSE_GAME = "pause_game"
 
 state = MENU
 
@@ -28,6 +29,12 @@ pipe_speed = 4
 pipe_gap = 240
 pipe_width = 80
 
+# SOUNDS
+Background_music = pygame.mixer.Sound('Sounds/Background_music.mp3')
+Jump_sound = pygame.mixer.Sound('Sounds/Jump_sound.mp3')
+Gameover_sound = pygame.mixer.Sound('Sounds/Gameover_sound.mp3')
+
+# BUTTONS
 button_start = pygame.Rect(100, 570, 130, 50)
 button_start_color = (225, 225, 225)
 
@@ -37,6 +44,7 @@ button_instructions_color = (225, 225, 225)
 button_back = pygame.Rect(450, 570, 150, 50)
 button_back_color = (225, 225, 225)
 
+# TEXTS
 text_title_font = pygame.font.Font('Fonts/Debrosee_font.ttf', 120)
 text_title_render = text_title_font.render('Skyflame', True, (0, 0, 0))
 
@@ -59,6 +67,7 @@ text_instructions1_font = pygame.font.Font('Fonts/Debrosee_font.ttf', 50)
 text_instructions1_render = text_instructions1_font.render('Press SPACE BAR to fly', True, (0, 0, 0))
 text_instructions2_render = text_instructions1_font.render('Avoid the obstacle pipes', True, (0, 0, 0))
 
+# IMAGES
 main_background_surface = pygame.image.load("images/Main_background.png").convert_alpha()
 main_background_surface = pygame.transform.scale(main_background_surface, (700, 700))
 
@@ -70,8 +79,8 @@ pipe_surface = pygame.image.load("Images/Pipes.png").convert_alpha()
 pipe_surface = pygame.transform.scale(pipe_surface, (80, 300))
 pipe_surface_flip = pygame.transform.flip(pipe_surface, False, True)
 
+# PIPES SETUP
 for i in range(3):
-
     pipe_y = random.randint(150, 400)
 
     top_pipe = pygame.Rect(
@@ -90,10 +99,10 @@ for i in range(3):
 
     pipes.append((top_pipe, bottom_pipe))
 
+# SAVE THE HIGHEST SCORE HERE AND READ IT
 try:
     with open("highscore.txt", "r") as file:
         high_score = int(file.read())
-
 except:
     high_score = 0
 
@@ -110,13 +119,11 @@ while running:
             else:
                 button_start_color = (173, 216, 230)
 
-        if event.type == pygame.MOUSEMOTION:
             if button_instructions.collidepoint(event.pos):
                 button_instructions_color = (200, 50, 100)
             else:
                 button_instructions_color = (173, 216, 230)
 
-        if event.type == pygame.MOUSEMOTION:
             if button_back.collidepoint(event.pos):
                 button_back_color = (200, 50, 100)
             else:
@@ -127,6 +134,7 @@ while running:
             if state == MENU:
                 if button_start.collidepoint(event.pos):
                     state = GAME
+                    Background_music.stop()
                 elif button_instructions.collidepoint(event.pos):
                     state = INSTRUCTIONS
 
@@ -134,11 +142,13 @@ while running:
                 if button_back.collidepoint(event.pos):
                     state = MENU
 
+        # MAKE CHARIZARD FLY
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_SPACE:
                 charizard_gravity =  -8
+                Jump_sound.play()
 
-        if event.type == pygame.KEYDOWN:
+        # RESTART THE GAME
             if event.key == pygame.K_r and state == GAME_OVER:
                 state = GAME
 
@@ -149,6 +159,7 @@ while running:
 
                 score = 0
                 passed_pipes.clear()
+                Gameover_sound.stop()
 
                 for i in range(3):
                     pipe_y = random.randint(150, 400)
@@ -169,23 +180,40 @@ while running:
 
                     pipes.append((top_pipe, bottom_pipe))
 
+            if event.key == pygame.K_p:
+                if state == GAME:
+                    state = PAUSE_GAME
+                elif state == PAUSE_GAME:
+                    state = GAME
+
+
     if state == GAME:
+
+        # CHARIZARD GRAVITY
         charizard_gravity += 0.5
         charizard_rect.y += charizard_gravity
 
         if charizard_gravity > 10:
             charizard_gravity = 10
 
-        if charizard_rect.bottom > 700:
+        # CHARIZARD BOUNDARIES
+        if charizard_rect.bottom > 700 or charizard_rect.top < 0:
             state = GAME_OVER
-
-        if charizard_rect.top < 0:
-            state = GAME_OVER
+            Gameover_sound.play()
 
         background_x -= 2
         if background_x <= -700:
             background_x = 0
 
+        # INCREASE DIFFICULTY
+        if score == 20:
+            pipe_gap = 230
+        elif score == 30:
+            pipe_gap = 220
+        elif score == 40:
+            pipe_gap = 210
+
+        # REUSING THE OLD PIPES AND RANDOMIZE THE PIPES
         for top_pipe, bottom_pipe in pipes:
 
             top_pipe.x -= pipe_speed
@@ -207,33 +235,43 @@ while running:
                 bottom_pipe.y = new_y + pipe_gap
                 bottom_pipe.height = 700 - bottom_pipe.y
 
+        # COLLISION DETECTION FOR PIPES
         for top_pipe, bottom_pipe in pipes:
             if charizard_rect.colliderect(top_pipe) or charizard_rect.colliderect(bottom_pipe):
                 state = GAME_OVER
+                Gameover_sound.play()
 
+        # CHECKER IF CHARIZARD PASSED THE PIPES
         for top_pipe, bottom_pipe in pipes:
             if top_pipe.right < charizard_rect.left and top_pipe not in passed_pipes:
                 score += 1
                 passed_pipes.append(top_pipe)
 
     if state == GAME_OVER:
+
+        # SHOWING THE HIGHEST SCORE
         if score > high_score:
             high_score = score
             with open("highscore.txt", "w") as f:
                 f.write(str(high_score))
+        Jump_sound.stop()
+
 
     screen.fill((255, 255, 255))
     screen.blit(main_background_surface, (background_x, 0))
     screen.blit(main_background_surface, (background_x + 700, 0))
 
+    # RENDERING THE MENU STATE
     if state == MENU:
         screen.blit(text_title_render, (100, 100))
         screen.blit(charizard_surface, charizard_rect)
         pygame.draw.rect(screen, button_start_color, button_start)
         pygame.draw.rect(screen, button_instructions_color, button_instructions)
-        screen.blit(text_start_render, (120, 580))
-        screen.blit(text_instructions_render, (460, 580))
+        screen.blit(text_start_render, text_react_start)
+        screen.blit(text_instructions_render, text_react_instructions)
+        Background_music.play()
 
+    # RENDERING THE GAME STATE
     if state == GAME:
         screen.blit(charizard_surface, charizard_rect)
 
@@ -258,13 +296,26 @@ while running:
         screen.blit(high_score_render, (350, 10))
         screen.blit(score_render, (10, 10))
 
+    # RENDERING THE INSTRUCTIONS STATE
     if state == INSTRUCTIONS:
         screen.blit(text_title_instruction_render, (200, 200))
         screen.blit(text_instructions1_render, (100, 300))
         screen.blit(text_instructions2_render, (100, 400))
         pygame.draw.rect(screen, button_back_color, button_back)
-        screen.blit(text_back_render, (490, 580))
+        screen.blit(text_back_render, text_react_back)
 
+    # RENDERING THE PAUSE GAME STATE
+    if state == PAUSE_GAME:
+        pause_font = pygame.font.Font('Fonts/Debrosee_font.ttf', 80)
+        pause_render = pause_font.render("PAUSED", True, (0, 0, 0))
+
+        continue_font = pygame.font.Font('Fonts/Debrosee_font.ttf', 40)
+        continue_render = continue_font.render("Press P to Continue", True, (0, 0, 0))
+
+        screen.blit(pause_render, (220, 250))
+        screen.blit(continue_render, (180, 400))
+
+    # RENDERING THE GAME OVER STATE
     if state == GAME_OVER:
         game_over_font = pygame.font.Font('Fonts/Debrosee_font.ttf', 80)
         game_over_render = game_over_font.render("GAME OVER", True, (0, 0, 0))
